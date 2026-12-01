@@ -111,6 +111,12 @@ select.in{width:auto}
 .ql td:nth-child(n+2):not(:nth-child(4)){font-size:13px;color:var(--mut)}}
 .sug{border:2px solid var(--pink);border-radius:20px;padding:18px;margin-bottom:28px;background:radial-gradient(ellipse 80% 120% at 100% 0%,#8c1450 0,transparent 70%),var(--crim)}
 .sug .lab{font-size:13px;font-weight:500;color:var(--pink2)}.sug .sq{font:400 clamp(24px,3vw,30px)/1.1 var(--tf);margin:6px 0 6px;overflow-wrap:anywhere}.sug .qm,.sug .kp{color:#f3c6dc}
+.tmr{border:1px solid var(--line);border-radius:20px;padding:18px;margin-bottom:16px;background:var(--surf)}
+.tmr.on{border-color:var(--pink)}.tmr.fin{border-color:var(--pink);background:var(--crim)}
+.tmr .lab{font-size:13px;font-weight:500;color:var(--pink2)}
+.disp{font:400 clamp(52px,8vw,72px)/1 var(--tf);text-align:center;margin:16px 0 12px;font-variant-numeric:tabular-nums;letter-spacing:.03em}
+.tmr.fin .disp{color:var(--pink2);font-size:clamp(40px,6vw,56px)}
+.tset{display:flex;gap:8px;margin-bottom:10px}.tset label{flex:1;display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut)}.tset .in{text-align:center;padding:8px 4px}
 .filt{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}.filt>.kp{width:2.6em}
 .big3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.big3 .st{padding:16px}.big3 .st b{font-size:clamp(40px,6vw,60px)}
 .qs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 4px}
@@ -241,7 +247,7 @@ function vToday(){
       ${due.length?due.map(questRow).join(''):`<div class="empty">No quests due today. Create one, or just log a session for a habit.</div>`}
       ${later.length?`<details><summary>Not due today (${later.length})</summary>${later.map(q=>`<div class="q" style="--hc:${esc(habit(q.habitId).color)}"><div class="qb"><div class="qt">${esc(q.title)}</div><div class="qm"><span><span class="dot"></span>${esc(habit(q.habitId).name)}</span><span>${recurTxt(q)}</span></div></div><button class="btn sm" data-act="done" data-q="${q.id}">Do it anyway</button></div>`).join('')}</details>`:''}
     </div>
-    <div>${sugWidget()}<div class="sh"><h2>Habits</h2><button class="btn sm" data-act="new-habit">+ Habit</button></div>
+    <div>${timerWidget()}${sugWidget()}<div class="sh"><h2>Habits</h2><button class="btn sm" data-act="new-habit">+ Habit</button></div>
       ${S.habits.map(h=>{const t=streaks(h.id),on=dayMap(h.id)[today()];return `<div class="hb" style="--hc:${esc(h.color)}"><div class="r"><span class="nm"><span class="dot"></span>${esc(h.name)}</span><span class="flame" title="Current streak">${FLAME}${t.cur}</span></div>
         <div class="r" style="margin-top:10px"><span class="kp" style="flex:1">${on?'Logged today':'Not logged today'} · best ${t.best}</span><button class="btn sm" data-act="log" data-h="${h.id}">Log session</button></div></div>`}).join('')}
     </div></div></section>${questList()}`}
@@ -368,7 +374,7 @@ function questForm(q,hid){
     if(q)Object.assign(q,v);else S.quests.push({id:nid(),created:today(),archived:false,...v});commit();closeM();toast(q?'Quest saved':'Quest added',true)};
   const del=$('#fDel');if(del)del.onclick=()=>{snap();S.quests=S.quests.filter(x=>x!==q);commit();closeM();toast('Quest deleted (its past sessions are kept)',true)};
 }
-function logForm(qid,hid,date){
+function logForm(qid,hid,date,preMin){
   const q=qid&&quest(qid);hid=q?q.habitId:hid||S.habits[0].id;let ease=3;
   openM(`<h2>${q?'Quest complete!':'Log a session'}</h2><p class="sub">${q?esc(q.title)+' · ':''}<span id="fHn">${esc(habit(hid).name)}</span></p>
   <form id="f">${q?'':`<label class="l" for="fH">Habit</label><select class="in" id="fH">${S.habits.map(h=>`<option value="${h.id}"${h.id===hid?' selected':''}>${esc(h.name)}</option>`).join('')}</select>`}
@@ -378,6 +384,7 @@ function logForm(qid,hid,date){
   <label class="l" for="fD">Date</label><input class="in" id="fD" type="date" max="${today()}" value="${esc(date||today())}">
   <label class="l" for="fNo">Note</label><textarea class="in" id="fNo" maxlength="1000" placeholder="What went well? What was hard?"></textarea>
   <div class="acts"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri" id="fS">Save</button></div></form>`);
+  if(preMin)$('#fM').value=preMin;
   const xpOf=()=>(q?q.xp:5)+Math.floor((+$('#fM').value||0)/10);const lab=()=>$('#fS').textContent='Save · +'+xpOf()+' XP';lab();
   sheet.querySelectorAll('.ease button').forEach(b=>b.onclick=()=>{ease=+b.dataset.e;pressGroup('.ease button',b)});
   sheet.querySelectorAll('.mm').forEach(b=>b.onclick=()=>{$('#fM').value=b.dataset.m;lab()});$('#fM').oninput=lab;
@@ -394,9 +401,59 @@ function dayView(h,d){
   <div class="acts"><button class="btn" data-act="close">Close</button><button class="btn pri" data-act="log" data-h="${esc(h==='all'?S.habits[0].id:h)}" data-d="${d}">+ Log a session this day</button></div>`)}
 
 /* ---------- actions ---------- */
+/* ---------- timer (countdown or stopwatch) ---------- */
+const TK='questlog-timer';
+let T={mode:'down',dur:1500,left:1500,acc:0,endAt:0,startAt:0,running:false,done:false,forQ:''},actx=null;
+try{Object.assign(T,JSON.parse(localStorage.getItem(TK)||'{}'))}catch(e){}
+const tSave=()=>{try{localStorage.setItem(TK,JSON.stringify(T))}catch(e){}};
+const tLeft=()=>T.running?Math.max(0,(T.endAt-Date.now())/1000):T.left;
+const tUp=()=>T.running?T.acc+(Date.now()-T.startAt)/1000:T.acc;
+const tSpent=()=>T.mode==='down'?Math.max(0,T.dur-tLeft()):tUp();
+const fmtT=s=>{s=Math.ceil(s-1e-6);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+pad(m):pad(m))+':'+pad(x)};
+const tShown=()=>T.mode==='down'?tLeft():tUp();
+const tIdle=()=>!T.running&&(T.mode==='down'?T.left===T.dur&&!T.done:T.acc===0);
+function timerWidget(){
+  const opts=S.quests.filter(q=>habit(q.habitId)&&!(!(q.recur&&q.recur.length)&&everDone(q.id)));
+  if(T.forQ&&!opts.some(q=>q.id===T.forQ))T.forQ='';
+  const sp=Math.round(tSpent()/60),h=Math.floor(T.dur/3600),m=Math.floor(T.dur%3600/60),s=T.dur%60;
+  return `<div class="tmr${T.running?' on':''}${T.done?' fin':''}" id="tmr"><div class="sh" style="margin:0"><span class="lab">Timer</span>
+  <div class="chips" role="group" aria-label="Timer mode"><button class="chip" data-act="tm-mode" data-m="down" aria-pressed="${T.mode==='down'}">Countdown</button><button class="chip" data-act="tm-mode" data-m="up" aria-pressed="${T.mode==='up'}">Stopwatch</button></div></div>
+  <div class="disp" id="tmD" aria-live="off">${T.done?"Time's up!":fmtT(tShown())}</div>
+  ${T.mode==='down'&&tIdle()?`<div class="tset"><label><input class="in tmi" data-u="h" type="number" min="0" max="23" inputmode="numeric" value="${h}" aria-label="Hours"><span>h</span></label><label><input class="in tmi" data-u="m" type="number" min="0" max="59" inputmode="numeric" value="${m}" aria-label="Minutes"><span>min</span></label><label><input class="in tmi" data-u="s" type="number" min="0" max="59" inputmode="numeric" value="${s}" aria-label="Seconds"><span>s</span></label></div>
+  <div class="chips">${[5,15,25,45,60,90].map(x=>`<button class="chip" data-act="tm-set" data-s="${x*60}" aria-pressed="${T.dur===x*60}">${fmtMin(x)}</button>`).join('')}</div>`:''}
+  ${T.mode==='down'&&!tIdle()&&!T.done?`<div class="chips"><button class="chip" data-act="tm-add" data-s="-60">−1 min</button><button class="chip" data-act="tm-add" data-s="60">+1 min</button><button class="chip" data-act="tm-add" data-s="300">+5 min</button></div>`:''}
+  <label class="l" for="tmQ" style="margin:12px 0 4px;font-size:14px">For</label><select class="in" id="tmQ" style="width:100%"><option value="">Free session</option>${opts.map(q=>`<option value="${q.id}"${q.id===T.forQ?' selected':''}>${esc(q.title)} · ${esc(habit(q.habitId).name)}</option>`).join('')}</select>
+  <div class="chips" style="margin-top:12px">${T.done?'':`<button class="btn sm pri" data-act="tm-go">${T.running?'Pause':tIdle()?'Start':'Resume'}</button>`}
+  ${tIdle()?'':'<button class="btn sm" data-act="tm-reset">Reset</button>'}${sp>=1&&!T.running?`<button class="btn sm${T.done?' pri':''}" data-act="tm-log">Log ${fmtMin(sp)}</button>`:''}</div></div>`}
+function tRedraw(){const w=$('#tmr');if(w)w.outerHTML=timerWidget()}
+function beep(){try{if(!actx)return;const t0=actx.currentTime;for(let i=0;i<3;i++){const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;o.connect(g);g.connect(actx.destination);
+  g.gain.setValueAtTime(0.0001,t0+i*.45);g.gain.exponentialRampToValueAtTime(.3,t0+i*.45+.02);g.gain.exponentialRampToValueAtTime(0.0001,t0+i*.45+.35);o.start(t0+i*.45);o.stop(t0+i*.45+.4)}}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}
+const baseTitle=document.title;
+setInterval(()=>{
+  if(T.running&&T.mode==='down'&&tLeft()<=0){T.running=false;T.left=0;T.done=true;tSave();beep();toast("Time's up!");tRedraw()}
+  const d=$('#tmD');if(d&&!T.done)d.textContent=fmtT(tShown());
+  document.title=T.running?fmtT(tShown())+' · '+baseTitle:baseTitle},250);
+function tAct(a,b){
+  if(a==='tm-go'){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}
+    if(T.running){if(T.mode==='down')T.left=tLeft();else T.acc=tUp();T.running=false}
+    else{if(T.mode==='down'){if(T.left<=0)T.left=T.dur;if(T.dur<=0)return;T.endAt=Date.now()+T.left*1000}else T.startAt=Date.now();T.running=true}}
+  if(a==='tm-reset'){T.running=false;T.done=false;T.left=T.dur;T.acc=0}
+  if(a==='tm-mode'){if(T.running&&!b.dataset.m)return;T.mode=b.dataset.m;T.running=false;T.done=false;T.left=T.dur;T.acc=0}
+  if(a==='tm-set'){T.dur=T.left=+b.dataset.s;T.done=false}
+  if(a==='tm-add'){const d=+b.dataset.s;if(T.running)T.endAt=Math.max(Date.now(),T.endAt+d*1000);else T.left=Math.max(0,T.left+d);T.dur=Math.max(1,T.dur+d)}
+  if(a==='tm-log'){const min=Math.max(1,Math.round(tSpent()/60)),q=quest(T.forQ);T.running=false;T.done=false;T.left=T.dur;T.acc=0;tSave();tRedraw();
+    logForm(q?q.id:null,q?q.habitId:null,null,min);return}
+  tSave();tRedraw()}
+document.addEventListener('input',e=>{if(!e.target.matches('.tmi'))return;
+  const v=u=>Math.max(0,Math.floor(+(document.querySelector(`.tmi[data-u=${u}]`).value)||0));
+  T.dur=T.left=Math.min(86399,v('h')*3600+Math.min(59,v('m'))*60+Math.min(59,v('s')));T.done=false;tSave();
+  const d=$('#tmD');if(d)d.textContent=fmtT(T.dur);document.querySelectorAll('[data-act=tm-set]').forEach(c=>c.setAttribute('aria-pressed',+c.dataset.s===T.dur))});
+document.addEventListener('change',e=>{if(e.target.id==='tmQ'){T.forQ=e.target.value;tSave()}});
 document.addEventListener('click',e=>{
   const c=e.target.closest('.c[data-d]');if(c){if(S.habits.length)dayView(c.dataset.h,c.dataset.d);return}
   const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  if(a.startsWith('tm-')){tAct(a,b);return}
   if(a==='tab'){location.hash=b.dataset.v;return}
   if(a==='close')closeM();
   if(a==='undo'){if(undoSnap){S=undoSnap;undoSnap=null;commit();closeM();toast('Undone')}return}
