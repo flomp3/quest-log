@@ -105,11 +105,18 @@ details summary{cursor:pointer;color:var(--mut);padding:8px 0;min-height:44px}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
 @media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}}
 select.in{width:auto}
+.ql td.e{white-space:nowrap}
+@media(max-width:600px){table.ql{min-width:0}.ql thead{display:none}.ql tr{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"q q q d" "h s e e" "a a a a";column-gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.ql td{border:0;padding:1px 0}.ql td:nth-child(1){grid-area:q;font-weight:500}.ql td:nth-child(2){grid-area:h}.ql td:nth-child(3){grid-area:s}.ql td:nth-child(4){grid-area:d}.ql td:nth-child(5){grid-area:e;text-align:right}.ql td:nth-child(6){grid-area:a;text-align:left;padding-top:6px}
+.ql td:nth-child(n+2):not(:nth-child(4)){font-size:13px;color:var(--mut)}}
+.sug{border:2px solid var(--pink);border-radius:20px;padding:18px;margin-bottom:28px;background:radial-gradient(ellipse 80% 120% at 100% 0%,#8c1450 0,transparent 70%),var(--crim)}
+.sug .lab{font-size:13px;font-weight:500;color:var(--pink2)}.sug .sq{font:400 clamp(24px,3vw,30px)/1.1 var(--tf);margin:6px 0 6px;overflow-wrap:anywhere}.sug .qm,.sug .kp{color:#f3c6dc}
+.filt{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}.filt>.kp{width:2.6em}
 .big3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.big3 .st{padding:16px}.big3 .st b{font-size:clamp(40px,6vw,60px)}
 .qs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 4px}
 @media(max-width:900px){.qs{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:460px){.qs{grid-template-columns:minmax(0,1fr)}.big3 .st{padding:12px}.big3 .st span{font-size:12px}}
 .qs .lab{display:block;font-size:13px;color:var(--pink2);font-weight:500}.qs .nm{font-weight:500;overflow-wrap:anywhere;margin:4px 0 2px;line-height:1.3}
-table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}th{font-weight:500;color:var(--mut);font-size:13px}
+table{min-width:560px;width:100%;border-collapse:collapse;font-size:15px}th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}th{font-weight:500;color:var(--mut);font-size:13px}
 .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.mini{display:inline-block;width:60px;height:8px;background:var(--surf2);border-radius:4px;overflow:hidden;margin-right:8px;vertical-align:1px}.mini i{display:block;height:100%;background:var(--hc,var(--acc))}
 
 /* modal */
@@ -174,7 +181,7 @@ const FLAME='<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star" fill=
 const PEN='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg>';
 const BIN='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 
-let S={habits:[],quests:[],logs:[]},loaded=false,view='today',statH='all',statP='all',undoSnap=null;
+let S={habits:[],quests:[],logs:[]},loaded=false,view='today',statH='all',statP='all',statS='most',statZ='all',listH='all',sugId=null,undoSnap=null;
 
 /* ---------- derived ---------- */
 const habit=id=>S.habits.find(h=>h.id===id);
@@ -234,10 +241,10 @@ function vToday(){
       ${due.length?due.map(questRow).join(''):`<div class="empty">No quests due today. Create one, or just log a session for a habit.</div>`}
       ${later.length?`<details><summary>Not due today (${later.length})</summary>${later.map(q=>`<div class="q" style="--hc:${esc(habit(q.habitId).color)}"><div class="qb"><div class="qt">${esc(q.title)}</div><div class="qm"><span><span class="dot"></span>${esc(habit(q.habitId).name)}</span><span>${recurTxt(q)}</span></div></div><button class="btn sm" data-act="done" data-q="${q.id}">Do it anyway</button></div>`).join('')}</details>`:''}
     </div>
-    <div><div class="sh"><h2>Habits</h2><button class="btn sm" data-act="new-habit">+ Habit</button></div>
+    <div>${sugWidget()}<div class="sh"><h2>Habits</h2><button class="btn sm" data-act="new-habit">+ Habit</button></div>
       ${S.habits.map(h=>{const t=streaks(h.id),on=dayMap(h.id)[today()];return `<div class="hb" style="--hc:${esc(h.color)}"><div class="r"><span class="nm"><span class="dot"></span>${esc(h.name)}</span><span class="flame" title="Current streak">${FLAME}${t.cur}</span></div>
         <div class="r" style="margin-top:10px"><span class="kp" style="flex:1">${on?'Logged today':'Not logged today'} · best ${t.best}</span><button class="btn sm" data-act="log" data-h="${h.id}">Log session</button></div></div>`}).join('')}
-    </div></div></section>`}
+    </div></div></section>${questList()}`}
 function vHabits(){
   if(!S.habits.length)return welcome();
   return `<section class="band"><div class="wrap"><div class="sh"><h2>Habits</h2><button class="btn sm pri" data-act="new-habit">+ Habit</button></div>
@@ -251,6 +258,34 @@ function vHabits(){
       ${act.length?act.map(q=>`<div class="q"><div class="qb"><div class="qt">${esc(q.title)}</div><div class="qm"><span>${recurTxt(q)}</span><span>${S.logs.filter(l=>l.questId===q.id).length}× completed</span></div></div><span class="tag">+${q.xp} XP</span><button class="icon" data-act="edit-quest" data-q="${q.id}" aria-label="Edit quest">${PEN}</button></div>`).join(''):'<p class="kp">No active quests.</p>'}
       ${fin.length?`<details><summary>Completed one-time quests (${fin.length})</summary>${fin.map(q=>`<div class="q done" style="--hc:${esc(h.color)}"><span class="chk">${CHECK}</span><div class="qb"><div class="qt">${esc(q.title)}</div></div><button class="icon" data-act="edit-quest" data-q="${q.id}" aria-label="Edit quest">${PEN}</button></div>`).join('')}</details>`:''}
     </div>`}).join('')}</div></section>`}
+const SORTS=[['most','Most done'],['least','Least done'],['hard','Hardest'],['easy','Easiest']];
+function questList(){
+  if(listH!=='all'&&!habit(listH))listH='all';
+  const hs=listH==='all'?S.habits:S.habits.filter(h=>h.id===listH),t=today();
+  const rows=S.quests.filter(q=>hs.some(h=>h.id===q.habitId)&&(statZ==='all'||q.xp===statZ)).map(q=>{const L=S.logs.filter(l=>l.questId===q.id);return{q,n:L.length,e:L.length?L.reduce((a,l)=>a+(+l.ease||0),0)/L.length:null}});
+  const byE=(a,b,d)=>(a.e===null)-(b.e===null)||d*((a.e??0)-(b.e??0))||b.n-a.n;
+  rows.sort(statS==='least'?(a,b)=>a.n-b.n||a.q.title.localeCompare(b.q.title):statS==='hard'?(a,b)=>byE(a,b,1):statS==='easy'?(a,b)=>byE(a,b,-1):(a,b)=>b.n-a.n||a.q.title.localeCompare(b.q.title));
+  const mx=Math.max(1,...rows.map(r=>r.n)),szName=x=>(SIZES.find(z=>z.xp===x)||{l:x+' XP'}).l,sz=SIZES.find(z=>z.xp===statZ);
+  const act=q=>doneOn(q.id,t)?'<span class="kp">Done today</span>':!(q.recur&&q.recur.length)&&everDone(q.id)?'<span class="kp">Completed</span>':`<button class="btn sm" data-act="done" data-q="${q.id}">Do it</button>`;
+  return `<section class="band" style="padding-top:0"><div class="wrap"><div class="sh"><h2>All quests</h2><span class="kp">${rows.length} quest${rows.length===1?'':'s'} · all time</span></div>
+  <div class="filt"><span class="kp">Sort</span><div class="chips" role="group" aria-label="Sort quests">${SORTS.map(([k,l])=>`<button class="chip" data-act="stat-s" data-s="${k}" aria-pressed="${k===statS}">${l}</button>`).join('')}</div></div>
+  <div class="filt"><span class="kp">Size</span><div class="chips" role="group" aria-label="Filter by XP">${[['all','All sizes'],...SIZES.map(z=>[z.xp,z.l+' · '+z.xp+' XP'])].map(([k,l])=>`<button class="chip" data-act="stat-z" data-z="${k}" aria-pressed="${k===statZ}">${l}</button>`).join('')}</div></div>
+  ${S.habits.length>1?`<div class="filt"><span class="kp">Habit</span><div class="chips" role="group" aria-label="Filter by habit">${[['all','All habits'],...S.habits.map(h=>[h.id,esc(h.name)])].map(([k,l])=>`<button class="chip" data-act="list-h" data-h="${esc(k)}" aria-pressed="${k===listH}">${l}</button>`).join('')}</div></div>`:''}
+  ${rows.length?`<div class="scroll"><table class="ql"><thead><tr><th>Quest</th><th>Habit</th><th>Size</th><th class="n">Done</th><th class="n">Avg ease</th><th></th></tr></thead><tbody>${rows.map(r=>{const h=habit(r.q.habitId);return `<tr style="--hc:${esc(h.color)}"><td>${esc(r.q.title)}</td><td style="white-space:nowrap"><span class="dot"></span>${esc(h.name)}</td><td style="white-space:nowrap">${szName(r.q.xp)}</td><td class="n"><span class="mini"><i style="width:${r.n/mx*100}%"></i></span>${r.n}</td><td class="n">${r.e===null?'–':r.e.toFixed(1)+' · '+EASE[Math.round(r.e)]}</td><td class="n">${act(r.q)}</td></tr>`}).join('')}</tbody></table></div>${statS==='hard'||statS==='easy'?'<p class="kp" style="margin-top:6px">Quests not done yet have no rating and are listed last.</p>':''}`
+  :`<div class="empty">No ${sz?sz.l.toLowerCase()+' ':''}quests${listH==='all'?'':' in '+esc(habit(listH).name)} yet.</div>`}</div></section>`}
+/* suggested quest: weight 1/(1+times done), so rarely done quests come up more */
+const canSuggest=q=>q&&!q.archived&&habit(q.habitId)&&!doneOn(q.id,today())&&!(!(q.recur&&q.recur.length)&&everDone(q.id));
+function pickSug(not){let c=S.quests.filter(canSuggest);if(c.length>1)c=c.filter(q=>q.id!==not);if(!c.length)return null;
+  const w=c.map(q=>1/(1+S.logs.filter(l=>l.questId===q.id).length));let r=Math.random()*w.reduce((a,b)=>a+b,0);
+  for(let i=0;i<c.length;i++){r-=w[i];if(r<=0)return c[i].id}return c[c.length-1].id}
+function sugWidget(){
+  if(!canSuggest(quest(sugId)))sugId=pickSug();
+  const q=quest(sugId);if(!q)return S.quests.length?`<div class="sug"><span class="lab">Suggested quest</span><p style="margin:6px 0 0">Nothing left to suggest today. Nice work.</p></div>`:'';
+  const h=habit(q.habitId),n=S.logs.filter(l=>l.questId===q.id).length,tot=S.quests.filter(canSuggest).length;
+  return `<div class="sug" style="--hc:${esc(h.color)}"><span class="lab">Suggested quest</span><div class="sq">${esc(q.title)}</div>
+  <div class="qm"><span><span class="dot"></span>${esc(h.name)}</span><span>${(SIZES.find(z=>z.xp===q.xp)||{l:''}).l} · +${q.xp} XP</span><span>${n?'done '+times(n):'never done yet'}</span></div>
+  <div class="chips" style="margin-top:12px"><button class="btn sm pri" data-act="done" data-q="${q.id}">Do it</button>${tot>1?'<button class="btn sm" data-act="reroll">Another one</button>':''}</div>
+  <p class="kp" style="margin:10px 0 0">Quests you've done less often come up more.</p></div>`}
 const PERIODS=[['day','Today'],['month','This month'],['year','This year'],['all','All time']];
 function inPeriod(l){const t=today();return statP==='all'||(statP==='day'?l.date===t:statP==='month'?l.date.slice(0,7)===t.slice(0,7):l.date.slice(0,4)===t.slice(0,4))}
 const names=list=>list.slice(0,2).map(r=>esc(r.q.title)).join(', ')+(list.length>2?` +${list.length-2} more`:'');
@@ -269,10 +304,7 @@ function habitStats(h){
     tile('Least done',rows.length<2?'<span class="kp">Only one quest</span>':maxN===minN?'<span class="kp">All quests tied</span>':names(least),rows.length<2||maxN===minN?'':times(minN)+(least.length>1?' each (tie)':'')),
     tile('Hardest',hard?esc(hard.q.title):none,hard?ez(hard):''),
     tile('Easiest',rated.length>1?esc(easy.q.title):rated.length?'<span class="kp">Rate a 2nd quest to compare</span>':none,rated.length>1?ez(easy):'')].join('');
-  const mx=Math.max(1,maxN);
-  const table=[...rows].sort((a,b)=>b.n-a.n||(a.q.title.localeCompare(b.q.title))).map(r=>`<tr><td>${esc(r.q.title)}</td><td class="n"><span class="mini"><i style="width:${r.n/mx*100}%"></i></span>${r.n}</td><td class="n">${r.e===null?'–':r.e.toFixed(1)}</td></tr>`).join('');
-  return `<div class="hb" style="--hc:${esc(h.color)};padding:20px">${head}<div class="qs">${tiles}</div>
-  <details><summary>All quests in ${esc(h.name)} (${rows.length})</summary><div class="scroll"><table><thead><tr><th>Quest</th><th class="n">Done</th><th class="n">Avg ease</th></tr></thead><tbody>${table}</tbody></table></div></details></div>`}
+  return `<div class="hb" style="--hc:${esc(h.color)};padding:20px">${head}<div class="qs">${tiles}</div></div>`}
 function vStats(){
   if(!S.habits.length)return welcome();
   if(statH!=='all'&&!habit(statH))statH='all';
@@ -377,6 +409,10 @@ document.addEventListener('click',e=>{
   if(a==='day')dayView(b.dataset.h,b.dataset.d);
   if(a==='backup')backupView();
   if(a==='stat-p'){statP=b.dataset.p;render()}
+  if(a==='list-h'){listH=b.dataset.h;render()}
+  if(a==='reroll'){sugId=pickSug(sugId);render()}
+  if(a==='stat-s'){statS=b.dataset.s;render()}
+  if(a==='stat-z'){statZ=b.dataset.z==='all'?'all':+b.dataset.z;render()}
   if(a==='del-log'){snap();S.logs=S.logs.filter(l=>l.id!==b.dataset.l);commit();const r=b.closest('.jr');if(r)r.remove();toast('Entry deleted',true)}
 });
 function route(){const h=location.hash.slice(1);view=['today','habits','stats'].includes(h)?h:'today';render()}
