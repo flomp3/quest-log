@@ -105,6 +105,13 @@ details summary{cursor:pointer;color:var(--mut);padding:8px 0;min-height:44px}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
 @media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}}
 select.in{width:auto}
+.big3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.big3 .st{padding:16px}.big3 .st b{font-size:clamp(40px,6vw,60px)}
+.qs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 4px}
+@media(max-width:900px){.qs{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:460px){.qs{grid-template-columns:minmax(0,1fr)}.big3 .st{padding:12px}.big3 .st span{font-size:12px}}
+.qs .lab{display:block;font-size:13px;color:var(--pink2);font-weight:500}.qs .nm{font-weight:500;overflow-wrap:anywhere;margin:4px 0 2px;line-height:1.3}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}th{font-weight:500;color:var(--mut);font-size:13px}
+.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.mini{display:inline-block;width:60px;height:8px;background:var(--surf2);border-radius:4px;overflow:hidden;margin-right:8px;vertical-align:1px}.mini i{display:block;height:100%;background:var(--hc,var(--acc))}
+
 /* modal */
 #ov{position:fixed;inset:0;background:rgba(5,0,3,.7);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
 #ov.on{display:flex}
@@ -167,7 +174,7 @@ const FLAME='<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#star" fill=
 const PEN='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg>';
 const BIN='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 
-let S={habits:[],quests:[],logs:[]},loaded=false,view='today',statH='all',undoSnap=null;
+let S={habits:[],quests:[],logs:[]},loaded=false,view='today',statH='all',statP='all',undoSnap=null;
 
 /* ---------- derived ---------- */
 const habit=id=>S.habits.find(h=>h.id===id);
@@ -244,26 +251,41 @@ function vHabits(){
       ${act.length?act.map(q=>`<div class="q"><div class="qb"><div class="qt">${esc(q.title)}</div><div class="qm"><span>${recurTxt(q)}</span><span>${S.logs.filter(l=>l.questId===q.id).length}× completed</span></div></div><span class="tag">+${q.xp} XP</span><button class="icon" data-act="edit-quest" data-q="${q.id}" aria-label="Edit quest">${PEN}</button></div>`).join(''):'<p class="kp">No active quests.</p>'}
       ${fin.length?`<details><summary>Completed one-time quests (${fin.length})</summary>${fin.map(q=>`<div class="q done" style="--hc:${esc(h.color)}"><span class="chk">${CHECK}</span><div class="qb"><div class="qt">${esc(q.title)}</div></div><button class="icon" data-act="edit-quest" data-q="${q.id}" aria-label="Edit quest">${PEN}</button></div>`).join('')}</details>`:''}
     </div>`}).join('')}</div></section>`}
+const PERIODS=[['day','Today'],['month','This month'],['year','This year'],['all','All time']];
+function inPeriod(l){const t=today();return statP==='all'||(statP==='day'?l.date===t:statP==='month'?l.date.slice(0,7)===t.slice(0,7):l.date.slice(0,4)===t.slice(0,4))}
+const names=list=>list.slice(0,2).map(r=>esc(r.q.title)).join(', ')+(list.length>2?` +${list.length-2} more`:'');
+const times=n=>n+(n===1?' time':' times');
+function tile(lab,body,detail){return `<div class="st"><span class="lab">${lab}</span><div class="nm">${body}</div><span>${detail}</span></div>`}
+function habitStats(h){
+  const rows=S.quests.filter(q=>q.habitId===h.id).map(q=>{const L=S.logs.filter(l=>l.questId===q.id&&inPeriod(l));return{q,n:L.length,e:L.length?L.reduce((a,l)=>a+(+l.ease||0),0)/L.length:null}});
+  const head=`<div class="r"><h3 class="nm"><span class="dot"></span>${esc(h.name)}</h3><button class="btn sm" data-act="new-quest" data-h="${h.id}">+ Quest</button></div>`;
+  if(!rows.length)return `<div class="hb" style="--hc:${esc(h.color)};padding:20px">${head}<p class="kp">No quests in this habit yet.</p></div>`;
+  const maxN=Math.max(...rows.map(r=>r.n)),minN=Math.min(...rows.map(r=>r.n)),most=rows.filter(r=>r.n===maxN),least=rows.filter(r=>r.n===minN);
+  const rated=rows.filter(r=>r.e!==null),pick=(f)=>rated.reduce((a,b)=>f(b.e,a.e)||b.e===a.e&&b.n>a.n?b:a);
+  const hard=rated.length?pick((x,y)=>x<y):null,easy=rated.length?pick((x,y)=>x>y):null,ez=r=>`Avg ease ${r.e.toFixed(1)} / 5 · ${EASE[Math.round(r.e)]} · ${times(r.n)}`;
+  const none='<span class="kp">Nothing done yet</span>';
+  const tiles=[
+    tile('Most done',maxN?names(most):none,maxN?times(maxN)+(most.length>1?' each (tie)':''):''),
+    tile('Least done',rows.length<2?'<span class="kp">Only one quest</span>':maxN===minN?'<span class="kp">All quests tied</span>':names(least),rows.length<2||maxN===minN?'':times(minN)+(least.length>1?' each (tie)':'')),
+    tile('Hardest',hard?esc(hard.q.title):none,hard?ez(hard):''),
+    tile('Easiest',rated.length>1?esc(easy.q.title):rated.length?'<span class="kp">Rate a 2nd quest to compare</span>':none,rated.length>1?ez(easy):'')].join('');
+  const mx=Math.max(1,maxN);
+  const table=[...rows].sort((a,b)=>b.n-a.n||(a.q.title.localeCompare(b.q.title))).map(r=>`<tr><td>${esc(r.q.title)}</td><td class="n"><span class="mini"><i style="width:${r.n/mx*100}%"></i></span>${r.n}</td><td class="n">${r.e===null?'–':r.e.toFixed(1)}</td></tr>`).join('');
+  return `<div class="hb" style="--hc:${esc(h.color)};padding:20px">${head}<div class="qs">${tiles}</div>
+  <details><summary>All quests in ${esc(h.name)} (${rows.length})</summary><div class="scroll"><table><thead><tr><th>Quest</th><th class="n">Done</th><th class="n">Avg ease</th></tr></thead><tbody>${table}</tbody></table></div></details></div>`}
 function vStats(){
   if(!S.habits.length)return welcome();
   if(statH!=='all'&&!habit(statH))statH='all';
-  const col=statH==='all'?'var(--acc)':habit(statH).color,L=logsOf(statH),from=ds(addDays(new Date(),-29));
-  const r30=L.filter(l=>l.date>=from),days30=new Set(r30.map(l=>l.date)).size,min30=r30.reduce((a,l)=>a+(+l.minutes||0),0);
-  const avgE=r30.length?(r30.reduce((a,l)=>a+(+l.ease||0),0)/r30.length).toFixed(1):'–',xp=L.reduce((a,l)=>a+(+l.xp||0),0);
-  const mon=addDays(new Date(),-wd(new Date())),weeks=[];
-  for(let i=11;i>=0;i--){const s=ds(addDays(mon,-7*i)),e=ds(addDays(mon,-7*i+6)),w=L.filter(l=>l.date>=s&&l.date<=e);
-    weeks.push({lab:parse(s).toLocaleDateString('en-GB',{day:'numeric',month:'short'}),min:w.reduce((a,l)=>a+(+l.minutes||0),0),n:w.length,e:w.length?(w.reduce((a,l)=>a+(+l.ease||0),0)/w.length).toFixed(1):''})}
-  const mx=Math.max(30,...weeks.map(w=>w.min)),cnt=[0,0,0,0,0,0];L.forEach(l=>cnt[+l.ease||0]++);const cm=Math.max(1,...cnt);
+  const col=statH==='all'?'var(--acc)':habit(statH).color,L=logsOf(statH),QL=L.filter(l=>l.questId),t=today();
+  const cD=QL.filter(l=>l.date===t).length,cM=QL.filter(l=>l.date.slice(0,7)===t.slice(0,7)).length,cY=QL.filter(l=>l.date.slice(0,4)===t.slice(0,4)).length;
+  const mName=new Date().toLocaleDateString('en-GB',{month:'long'}),hs=statH==='all'?S.habits:[habit(statH)];
   const jr=[...L].sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0)).slice(0,25);
   return `<section class="band" style="--hc:${esc(col)}"><div class="wrap">
-  <div class="sh"><h2>Stats</h2><select class="in" style="width:auto" id="statSel" aria-label="Habit">${['all',...S.habits.map(h=>h.id)].map(id=>`<option value="${esc(id)}"${id===statH?' selected':''}>${id==='all'?'All habits':esc(habit(id).name)}</option>`).join('')}</select></div>
-  <div class="stats4"><div class="st"><b>${days30}</b><span>active days, last 30</span></div><div class="st"><b>${fmtMin(min30)}</b><span>time, last 30 days</span></div><div class="st"><b>${avgE}</b><span>avg ease, last 30 (1–5)</span></div><div class="st"><b>${xp}</b><span>XP earned</span></div></div>
-  <div class="grid2" style="margin-top:24px"><div><h3 style="margin-bottom:12px">Time per week</h3>
-    <div class="wk">${weeks.map(w=>`<div style="height:${Math.round(w.min/mx*100)}%" title="Week of ${w.lab}: ${fmtMin(w.min)}, ${w.n} sessions${w.e?', avg ease '+w.e:''}"></div>`).join('')}</div>
-    <div class="wkl">${weeks.map((w,i)=>`<span>${i%3===2||i===11?w.lab:''}</span>`).join('')}</div>
-    <div class="wkl" style="color:var(--ink)">${weeks.map(w=>`<span title="Average ease">${w.e}</span>`).join('')}</div><p class="kp" style="margin:4px 0 0">Bottom row: average ease that week (1 brutal – 5 breeze)</p></div>
-  <div><h3 style="margin-bottom:12px">How easy it felt</h3>${[5,4,3,2,1].map(i=>`<div class="ez"><span>${i} · ${EASE[i]}</span><div class="b"><i style="width:${cnt[i]/cm*100}%"></i></div><span class="n">${cnt[i]}</span></div>`).join('')}
-    <p class="kp">If most sessions turn “Breeze”, it may be time for bigger quests.</p></div></div>
+  <div class="sh"><h2>Stats</h2><select class="in" id="statSel" aria-label="Habit">${['all',...S.habits.map(h=>h.id)].map(id=>`<option value="${esc(id)}"${id===statH?' selected':''}>${id==='all'?'All habits':esc(habit(id).name)}</option>`).join('')}</select></div>
+  <div class="big3"><div class="st"><b>${cD}</b><span>quests done today</span></div><div class="st"><b>${cM}</b><span>quests done in ${mName}</span></div><div class="st"><b>${cY}</b><span>quests done in ${t.slice(0,4)}</span></div></div>
+  <p class="kp" style="margin:6px 0 0">Counts completed quests${statH==='all'?'':' in '+esc(habit(statH).name)}; sessions logged without a quest aren't included.</p>
+  <div class="sh" style="margin-top:32px"><h2>Quests by habit</h2><div class="chips" role="group" aria-label="Period">${PERIODS.map(([k,l])=>`<button class="chip" data-act="stat-p" data-p="${k}" aria-pressed="${k===statP}">${l}</button>`).join('')}</div></div>
+  ${hs.map(habitStats).join('')}
   <h3 style="margin:28px 0 8px">Journal</h3>
   ${jr.length?jr.map(l=>{const q=quest(l.questId),h=habit(l.habitId);return `<div class="jr" style="--hc:${esc(hc(l.habitId))}"><div class="qb"><div class="qt">${esc(q?q.title:'Free session')}</div>
     <div class="qm"><span>${longDate(l.date)}</span><span><span class="dot"></span>${esc(h?h.name:'')}</span><span>Ease ${+l.ease}/5</span>${+l.minutes?`<span>${fmtMin(+l.minutes)}</span>`:''}<span>+${+l.xp} XP</span></div>${l.note?`<div class="note">${esc(l.note)}</div>`:''}</div>
@@ -354,6 +376,7 @@ document.addEventListener('click',e=>{
   if(a==='log'){closeM();logForm(null,b.dataset.h,b.dataset.d)}
   if(a==='day')dayView(b.dataset.h,b.dataset.d);
   if(a==='backup')backupView();
+  if(a==='stat-p'){statP=b.dataset.p;render()}
   if(a==='del-log'){snap();S.logs=S.logs.filter(l=>l.id!==b.dataset.l);commit();const r=b.closest('.jr');if(r)r.remove();toast('Entry deleted',true)}
 });
 function route(){const h=location.hash.slice(1);view=['today','habits','stats'].includes(h)?h:'today';render()}
@@ -388,7 +411,8 @@ function fail(e){setSync(e&&e.code==='quota_exceeded'?'Storage full — not save
 /* ---------- GitHub gist sync (standalone file only) ---------- */
 async function gh(url,opt={}){
   const r=await fetch(url,{...opt,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+gist.token,...(opt.body?{'Content-Type':'application/json'}:{})}});
-  if(!r.ok)throw new Error(r.status===401?'GitHub refused the token (401)':r.status===404?'Gist not found — check the ID and the token permissions (404)':'GitHub error '+r.status);
+  if(!r.ok){let m='';try{m=(await r.json()).message||''}catch(e){}
+    throw new Error(r.status===401?'GitHub refused the token: it may be mistyped or expired (401).':r.status===403?'GitHub says this token is not allowed to use gists (403). Use a classic token with the “gist” box ticked (github.com/settings/tokens/new), or give your fine-grained token Account permissions → Gists → Read and write.'+(m?' GitHub: '+m:''):r.status===404?'Gist not found: check the ID, and that the token has gist access (404).':'GitHub error '+r.status+(m?': '+m:''))}
   return r.json()}
 const gistBody=()=>JSON.stringify({files:{'questlog.json':{content:JSON.stringify(payload(),null,1)}}});
 async function gistPull(){const g=await gh(GH+'/'+gist.id),f=g.files&&g.files['questlog.json'];if(!f)return null;
@@ -429,8 +453,8 @@ function gistHtml(){
   <p class="note2">On another computer, open this file, choose Backup &amp; sync, and enter the same token with this gist ID:</p>
   <input class="in" readonly value="${esc(gist.id)}" id="gShow" style="margin-top:6px">
   <div class="chips" style="margin-top:10px"><button class="btn sm" id="gNow">Sync now</button><button class="btn sm danger" id="gOff">Disconnect this computer</button></div>`;
-  return `<h3>Sync with GitHub</h3><p class="note2">Keeps your computers in sync through a private GitHub gist, no Claude needed. Create a token at <a href="https://github.com/settings/personal-access-tokens/new" style="color:var(--pink2)">github.com/settings/personal-access-tokens</a> with only the account permission “Gists: Read and write”, then paste it here. The token stays in this browser.</p>
-  <label class="l" for="gT">GitHub token</label><input class="in" id="gT" type="password" autocomplete="off" placeholder="github_pat_…">
+  return `<h3>Sync with GitHub</h3><p class="note2">Keeps your computers in sync through a private GitHub gist, no Claude needed. Create a classic token at <a href="https://github.com/settings/tokens/new" style="color:var(--pink2)">github.com/settings/tokens/new</a> with only the “gist” box ticked, then paste it here. The token stays in this browser.</p>
+  <label class="l" for="gT">GitHub token</label><input class="in" id="gT" type="password" autocomplete="off" placeholder="ghp_…">
   <label class="l" for="gI">Gist ID <span class="kp">(leave empty on your first computer)</span></label><input class="in" id="gI" autocomplete="off">
   <div class="chips" style="margin-top:10px"><button class="btn sm pri" id="gGo">Connect</button></div>`}
 function bindGist(){
